@@ -26,17 +26,17 @@ Set `TURSO_URL` to a writable development path such as `file:./data/openpoll.db`
 
 ## Configuration
 
-| Variable | Purpose | Example |
-| --- | --- | --- |
-| `BETTER_AUTH_URL` | Public origin used by Better Auth and OAuth callbacks | `https://poll.example.ch` |
-| `BETTER_AUTH_SECRET` | Secret used to sign authentication data | generated secret |
-| `ALLOW_SIGNUP` | Enables email/password account registration when set to `true` | `true` for initial setup |
-| `TURSO_URL` | Local libSQL file URL or remote Turso URL | `file:/data/openpoll.db` |
-| `TURSO_AUTH_TOKEN` | Turso token; leave empty for a local file | empty |
-| `GITHUB_CLIENT_ID` | Optional GitHub OAuth application client ID | empty |
-| `GITHUB_CLIENT_SECRET` | Optional GitHub OAuth application secret | empty |
-| `HOST` | Server bind address | `0.0.0.0` |
-| `PORT` | Server port | `4321` |
+| Variable               | Purpose                                                        | Example                   |
+| ---------------------- | -------------------------------------------------------------- | ------------------------- |
+| `BETTER_AUTH_URL`      | Public origin used by Better Auth and OAuth callbacks          | `https://poll.example.ch` |
+| `BETTER_AUTH_SECRET`   | Secret used to sign authentication data                        | generated secret          |
+| `ALLOW_SIGNUP`         | Enables email/password account registration when set to `true` | `true` for initial setup  |
+| `TURSO_URL`            | Local libSQL file URL or remote Turso URL                      | `file:/data/openpoll.db`  |
+| `TURSO_AUTH_TOKEN`     | Turso token; leave empty for a local file                      | empty                     |
+| `GITHUB_CLIENT_ID`     | Optional GitHub OAuth application client ID                    | empty                     |
+| `GITHUB_CLIENT_SECRET` | Optional GitHub OAuth application secret                       | empty                     |
+| `HOST`                 | Server bind address                                            | `0.0.0.0`                 |
+| `PORT`                 | Server port                                                    | `4321`                    |
 
 Do not commit `.env` or production credentials. `BETTER_AUTH_URL` must match the address or domain actually used in the browser, including `https://` in production. Cookies are secure when this URL uses HTTPS and remain usable over HTTP on a local network.
 
@@ -79,10 +79,10 @@ GitHub login is disabled when either GitHub credential is empty. Email/password 
 
 ## Reverse proxy
 
-Terminate HTTPS at the reverse proxy and forward traffic to port 4321. Forward the original host and protocol. Long-lived realtime connections must not be buffered and need an appropriately long read timeout.
+Terminate HTTPS at the reverse proxy and forward traffic to port 4321. Forward the original host and protocol. The SSE endpoint under `/api/live/` needs its own streaming-friendly configuration:
 
 ```nginx
-location / {
+location /api/live/ {
     proxy_pass http://openpoll:4321;
     proxy_http_version 1.1;
 
@@ -94,10 +94,13 @@ location / {
     proxy_buffering off;
     proxy_cache off;
     proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
 }
 ```
 
-Set `BETTER_AUTH_URL` to the HTTPS public URL rather than the internal container address.
+Response buffering and caching must remain disabled for SSE. Do not force compression if the proxy buffers compressed responses, and use long read and send timeouts. A Cloudflare proxy or another upstream proxy can influence long-lived connections depending on its timeout and buffering configuration. Healthchecks must use a normal HTTP route such as `/sign-in`, never `/api/live/:pollId`, because an SSE response intentionally stays open.
+
+Use a separate general `location /` block for the rest of the application. Set `BETTER_AUTH_URL` to the HTTPS public URL rather than the internal container address.
 
 ## Database migrations
 
@@ -114,6 +117,10 @@ The Docker entrypoint runs `drizzle-kit migrate` before every application start 
 
 Back up the complete `./data` directory. For a consistent SQLite backup, briefly stop OpenPoll or use SQLite's backup API. Litestream can be added later but is not part of this single-container setup.
 
-## Current realtime limitation
+## Realtime architecture
 
-The legacy Cloudflare Durable Object implementation remains in the repository for later replacement, but the Node runtime has no Durable Object binding. Realtime transport will be replaced separately; this phase does not alter poll or voting behavior.
+Poll and moderator views receive lightweight Server-Sent Events and then reload the current poll state through the existing tRPC query. A 30-second background poll remains as a fallback for interrupted connections, suspended browser tabs, and proxies that interfere with streaming.
+
+The current realtime implementation uses an in-memory event bus and works with exactly one OpenPoll server instance. With multiple parallel instances, a mutation and an SSE client can reach different processes. Replace the internal event bus with an external Pub/Sub service such as Redis before horizontally scaling the application.
+
+The legacy `openpoll-do/` directory is retained only as historical or alternative Cloudflare deployment code. The self-hosted Node application does not import it, does not use `POLL_HUB`, and does not require Cloudflare runtime bindings. See [`docs/realtime.md`](docs/realtime.md) for the migration analysis and event contract.

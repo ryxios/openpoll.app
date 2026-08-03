@@ -1,13 +1,10 @@
 import { z } from 'zod';
-import {
-  authenticatedProcedure,
-  publicProcedure,
-  router
-} from '../root';
+import { authenticatedProcedure, publicProcedure, router } from '../root';
 import { pollOptions, polls } from '@/models/schema';
 import { db } from '@/utils/db';
 import type { PollOptionCreate } from '@/models/types';
 import { eq, sql } from 'drizzle-orm';
+import { publishPollUpdate } from '@/lib/realtime';
 
 export const pollRouter = router({
   create: authenticatedProcedure
@@ -59,7 +56,7 @@ export const pollRouter = router({
         optionIds: z.array(z.number())
       })
     )
-    .mutation(async ({ input, ctx }) => {
+    .mutation(async ({ input }) => {
       await db.transaction(async (tx) => {
         const poll = await tx.query.polls.findFirst({
           where: eq(polls.shortId, input.shortId)
@@ -82,12 +79,7 @@ export const pollRouter = router({
         });
       });
 
-      // Broadcast update to Durable Object
-      if (ctx.env?.POLL_HUB) {
-        const id = ctx.env.POLL_HUB.idFromName(input.shortId);
-        const pollHub = ctx.env.POLL_HUB.get(id);
-        await pollHub.fetch(new Request('https://dummy.com/broadcast'));
-      }
+      publishPollUpdate(input.shortId, 'vote');
     }),
   selectCurrentPollOption: authenticatedProcedure
     .input(
@@ -116,12 +108,7 @@ export const pollRouter = router({
         })
         .where(eq(polls.id, poll.id));
 
-      // Broadcast update to Durable Object
-      if (ctx.env?.POLL_HUB) {
-        const id = ctx.env.POLL_HUB.idFromName(input.shortId);
-        const pollHub = ctx.env.POLL_HUB.get(id);
-        await pollHub.fetch(new Request('https://dummy.com/broadcast'));
-      }
+      publishPollUpdate(input.shortId, 'poll_updated');
     }),
 
   deletePollOption: authenticatedProcedure
@@ -146,12 +133,7 @@ export const pollRouter = router({
 
       await db.delete(pollOptions).where(eq(pollOptions.id, input.optionId));
 
-      // Broadcast update to Durable Object
-      if (ctx.env?.POLL_HUB) {
-        const id = ctx.env.POLL_HUB.idFromName(input.shortId);
-        const pollHub = ctx.env.POLL_HUB.get(id);
-        await pollHub.fetch(new Request('https://dummy.com/broadcast'));
-      }
+      publishPollUpdate(input.shortId, 'option_deleted');
     }),
 
   editPollOption: authenticatedProcedure
@@ -182,11 +164,6 @@ export const pollRouter = router({
         })
         .where(eq(pollOptions.id, input.optionId));
 
-      // Broadcast update to Durable Object
-      if (ctx.env?.POLL_HUB) {
-        const id = ctx.env.POLL_HUB.idFromName(input.shortId);
-        const pollHub = ctx.env.POLL_HUB.get(id);
-        await pollHub.fetch(new Request('https://dummy.com/broadcast'));
-      }
+      publishPollUpdate(input.shortId, 'option_updated');
     })
 });

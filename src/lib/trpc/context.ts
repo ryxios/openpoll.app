@@ -5,17 +5,15 @@ export type Context = {
   req: Request;
   resHeaders: Headers;
   user: unknown;
-  env?: ENV;
 };
 
 export async function createContext({
   req,
-  resHeaders,
-  env
-}: FetchCreateContextFnOptions & { env?: ENV }): Promise<Context> {
+  resHeaders
+}: FetchCreateContextFnOptions): Promise<Context> {
   const session = await auth.api.getSession({
     headers: req.headers
   });
 
-  return { req, resHeaders, user: session?.user, env };
+  return { req, resHeaders, user: session?.user };
 }
