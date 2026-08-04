@@ -4,11 +4,23 @@ import { ModeratorForm } from './ModeratorForm';
 import { Toaster } from './ui/sonner';
 import { queryClient } from '@/lib/trpcs';
 
-const ModeratorFormWrapper = ({ poll }: { poll: Poll }) => {
+const ModeratorFormWrapper = ({
+  poll,
+  embed = false,
+  showHeader = true
+}: {
+  poll: Poll;
+  embed?: boolean;
+  showHeader?: boolean;
+}) => {
   return (
     <QueryClientProvider client={queryClient}>
-        <ModeratorForm poll={poll}></ModeratorForm>
-        <Toaster />
+      <ModeratorForm
+        poll={poll}
+        embed={embed}
+        showHeader={showHeader}
+      ></ModeratorForm>
+      <Toaster />
     </QueryClientProvider>
   );
 };

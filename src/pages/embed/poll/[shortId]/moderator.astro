@@ -1,0 +1,43 @@
+---
+import ModeratorFormWrapper from '@/components/ModeratorFormWrapper';
+import EmbedLayout from '@/layouts/EmbedLayout.astro';
+import { auth } from '@/lib/auth';
+import { getSignInURL } from '@/lib/auth-redirect';
+import { parseEmbedParams } from '@/lib/embed-params';
+import { createCaller } from '@/lib/trpc/routers/_app';
+import type { Poll } from '@/models/types';
+
+const { shortId } = Astro.params;
+if (!shortId) return new Response('Poll not found', { status: 404 });
+
+const session = await auth.api.getSession({ headers: Astro.request.headers });
+if (!session?.user) return Astro.redirect(getSignInURL(Astro.url));
+
+const caller = createCaller({
+  user: session.user,
+  req: Astro.request,
+  resHeaders: Astro.response.headers
+});
+const poll = (await caller.poll.get(shortId)) as Poll | undefined;
+if (!poll) return new Response('Poll not found', { status: 404 });
+if (poll.creatorId !== (session.user as { id: string }).id) {
+  return new Response('Forbidden', { status: 403 });
+}
+
+const options = parseEmbedParams(Astro.url.searchParams);
+---
+
+<EmbedLayout
+  title={poll.event}
+  transparent={options.transparent}
+  compact={options.compact}
+  scale={options.scale}
+  showHeader={options.showHeader}
+>
+  <ModeratorFormWrapper
+    client:load
+    poll={poll}
+    embed
+    showHeader={options.showHeader}
+  />
+</EmbedLayout>

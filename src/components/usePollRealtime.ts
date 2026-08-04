@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 interface UsePollRealtimeOptions {
   pollId: string;
-  onUpdate: () => void | Promise<unknown>;
+  onUpdate: (eventType: string) => void | Promise<unknown>;
 }
 
 export function usePollRealtime({
@@ -17,8 +17,17 @@ export function usePollRealtime({
 
   useEffect(() => {
     const source = new EventSource(`/api/live/${encodeURIComponent(pollId)}`);
-    const handleUpdate = () => {
-      void onUpdateRef.current();
+    const handleUpdate = (event: Event) => {
+      let eventType = 'poll_update';
+      if (event instanceof MessageEvent && typeof event.data === 'string') {
+        try {
+          const parsed = JSON.parse(event.data) as { type?: unknown };
+          if (typeof parsed.type === 'string') eventType = parsed.type;
+        } catch {
+          // A malformed event still triggers a safe refetch.
+        }
+      }
+      void onUpdateRef.current(eventType);
     };
 
     source.addEventListener('poll_update', handleUpdate);

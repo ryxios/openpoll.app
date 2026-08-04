@@ -1,0 +1,52 @@
+---
+import '@/styles/global.css';
+import '@/styles/embed.css';
+
+interface Props {
+  title?: string;
+  transparent?: boolean;
+  compact?: boolean;
+  scale?: number;
+  showHeader?: boolean;
+}
+
+const {
+  title = 'OpenPoll',
+  transparent = false,
+  compact = false,
+  scale = 1,
+  showHeader = true
+} = Astro.props;
+const safeScale = Number.isFinite(scale)
+  ? Math.min(Math.max(scale, 0.75), 2)
+  : 1;
+const allowedParentOrigins =
+  process.env.PUBLIC_CLASSROOMBOARD_ALLOWED_ORIGINS ??
+  import.meta.env.PUBLIC_CLASSROOMBOARD_ALLOWED_ORIGINS ??
+  '';
+---
+
+<!doctype html>
+<html
+  lang="en"
+  data-embed="true"
+  data-compact={String(compact)}
+  data-transparent={String(transparent)}
+  data-show-header={String(showHeader)}
+  data-allowed-parent-origins={allowedParentOrigins}
+  style={`--openpoll-scale: ${safeScale};`}
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <main id="openpoll-embed-root">
+      <div id="openpoll-embed-content">
+        <slot />
+      </div>
+    </main>
+  </body>
+</html>
