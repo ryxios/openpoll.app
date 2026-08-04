@@ -4,13 +4,20 @@ import type { Poll } from '@/models/types';
 import { VoteForm } from './VoteForm';
 import { Toaster } from './ui/sonner';
 
-const VoteFormWrapper = ({ poll }: { poll: Poll }) => {
-
+const VoteFormWrapper = ({
+  poll,
+  embed = false,
+  showHeader = true
+}: {
+  poll: Poll;
+  embed?: boolean;
+  showHeader?: boolean;
+}) => {
   return (
-      <QueryClientProvider client={queryClient}>
-        <VoteForm poll={poll}></VoteForm>
-        <Toaster />
-      </QueryClientProvider>
+    <QueryClientProvider client={queryClient}>
+      <VoteForm poll={poll} embed={embed} showHeader={showHeader}></VoteForm>
+      <Toaster />
+    </QueryClientProvider>
   );
 };
 export default VoteFormWrapper;

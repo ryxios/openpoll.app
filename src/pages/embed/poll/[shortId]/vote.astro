@@ -1,0 +1,37 @@
+---
+import VoteFormWrapper from '@/components/VoteFormWrapper';
+import EmbedLayout from '@/layouts/EmbedLayout.astro';
+import { auth } from '@/lib/auth';
+import { parseEmbedParams } from '@/lib/embed-params';
+import { createCaller } from '@/lib/trpc/routers/_app';
+import type { Poll } from '@/models/types';
+
+const { shortId } = Astro.params;
+if (!shortId) return new Response('Poll not found', { status: 404 });
+
+const session = await auth.api.getSession({ headers: Astro.request.headers });
+const caller = createCaller({
+  user: session?.user,
+  req: Astro.request,
+  resHeaders: Astro.response.headers
+});
+const poll = (await caller.poll.get(shortId)) as Poll | undefined;
+if (!poll) return new Response('Poll not found', { status: 404 });
+
+const options = parseEmbedParams(Astro.url.searchParams);
+---
+
+<EmbedLayout
+  title={poll.event}
+  transparent={options.transparent}
+  compact={options.compact}
+  scale={options.scale}
+  showHeader={options.showHeader}
+>
+  <VoteFormWrapper
+    client:load
+    poll={poll}
+    embed
+    showHeader={options.showHeader}
+  />
+</EmbedLayout>

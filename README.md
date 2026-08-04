@@ -26,17 +26,18 @@ Set `TURSO_URL` to a writable development path such as `file:./data/openpoll.db`
 
 ## Configuration
 
-| Variable               | Purpose                                                        | Example                   |
-| ---------------------- | -------------------------------------------------------------- | ------------------------- |
-| `BETTER_AUTH_URL`      | Public origin used by Better Auth and OAuth callbacks          | `https://poll.example.ch` |
-| `BETTER_AUTH_SECRET`   | Secret used to sign authentication data                        | generated secret          |
-| `ALLOW_SIGNUP`         | Enables email/password account registration when set to `true` | `true` for initial setup  |
-| `TURSO_URL`            | Local libSQL file URL or remote Turso URL                      | `file:/data/openpoll.db`  |
-| `TURSO_AUTH_TOKEN`     | Turso token; leave empty for a local file                      | empty                     |
-| `GITHUB_CLIENT_ID`     | Optional GitHub OAuth application client ID                    | empty                     |
-| `GITHUB_CLIENT_SECRET` | Optional GitHub OAuth application secret                       | empty                     |
-| `HOST`                 | Server bind address                                            | `0.0.0.0`                 |
-| `PORT`                 | Server port                                                    | `4321`                    |
+| Variable                                | Purpose                                                           | Example                                    |
+| --------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------ |
+| `BETTER_AUTH_URL`                       | Public origin used by Better Auth and OAuth callbacks             | `https://poll.example.ch`                  |
+| `BETTER_AUTH_SECRET`                    | Secret used to sign authentication data                           | generated secret                           |
+| `ALLOW_SIGNUP`                          | Enables email/password account registration when set to `true`    | `true` for initial setup                   |
+| `TURSO_URL`                             | Local libSQL file URL or remote Turso URL                         | `file:/data/openpoll.db`                   |
+| `TURSO_AUTH_TOKEN`                      | Turso token; leave empty for a local file                         | empty                                      |
+| `GITHUB_CLIENT_ID`                      | Optional GitHub OAuth application client ID                       | empty                                      |
+| `GITHUB_CLIENT_SECRET`                  | Optional GitHub OAuth application secret                          | empty                                      |
+| `PUBLIC_CLASSROOMBOARD_ALLOWED_ORIGINS` | Comma-separated parent origins allowed to exchange embed messages | `http://localhost:27123,app://obsidian.md` |
+| `HOST`                                  | Server bind address                                               | `0.0.0.0`                                  |
+| `PORT`                                  | Server port                                                       | `4321`                                     |
 
 Do not commit `.env` or production credentials. `BETTER_AUTH_URL` must match the address or domain actually used in the browser, including `https://` in production. Cookies are secure when this URL uses HTTPS and remain usable over HTTP on a local network.
 
@@ -124,3 +125,147 @@ Poll and moderator views receive lightweight Server-Sent Events and then reload 
 The current realtime implementation uses an in-memory event bus and works with exactly one OpenPoll server instance. With multiple parallel instances, a mutation and an SSE client can reach different processes. Replace the internal event bus with an external Pub/Sub service such as Redis before horizontally scaling the application.
 
 The legacy `openpoll-do/` directory is retained only as historical or alternative Cloudflare deployment code. The self-hosted Node application does not import it, does not use `POLL_HUB`, and does not require Cloudflare runtime bindings. See [`docs/realtime.md`](docs/realtime.md) for the migration analysis and event contract.
+
+## Classroomboard embeds
+
+OpenPoll provides layout-free views for iframes and Obsidian webviews:
+
+```text
+/embed/poll/:shortId
+/embed/poll/:shortId/vote
+/embed/poll/:shortId/moderator
+/embed/poll/:shortId/results
+```
+
+The result, voting, and moderator views reuse the normal React poll components
+and realtime endpoint. The moderator view requires a valid Better Auth session
+and ownership of the poll.
+
+`/embed/poll/:shortId/results` is a separate, completely read-only presentation
+view. It contains no voting, sharing, authentication, or moderator controls and
+supports `view=bars`, `view=pie`, and `view=donut`. Percentages are calculated
+from the sum of option selections, while poll submissions and selected answers
+are displayed as separate totals.
+
+Supported query parameters are:
+
+| Parameter        | Values                    | Default | Meaning                                                                    |
+| ---------------- | ------------------------- | ------- | -------------------------------------------------------------------------- |
+| `scale`          | `0.75`–`2`                | `1`     | Scales text, controls, and spacing without CSS transforms                  |
+| `compact`        | `true`, `false`, `1`, `0` | `false` | Reduces spacing and card padding                                           |
+| `transparent`    | `true`, `false`, `1`, `0` | `false` | Makes the page, root, and cards transparent                                |
+| `showHeader`     | `true`, `false`, `1`, `0` | `true`  | Shows the poll question (and the moderator status indicator)               |
+| `showStatistics` | `true`, `false`, `1`, `0` | `true`  | Shows total votes, views, and sharing cards; answer results remain visible |
+
+The read-only results route additionally supports:
+
+| Parameter         | Values                    | Default |
+| ----------------- | ------------------------- | ------- |
+| `view`            | `bars`, `pie`, `donut`    | `bars`  |
+| `showQuestion`    | `true`, `false`, `1`, `0` | `true`  |
+| `showEventName`   | `true`, `false`, `1`, `0` | `false` |
+| `showStatus`      | `true`, `false`, `1`, `0` | `true`  |
+| `showTotalVotes`  | `true`, `false`, `1`, `0` | `true`  |
+| `showVoteCounts`  | `true`, `false`, `1`, `0` | `true`  |
+| `showPercentages` | `true`, `false`, `1`, `0` | `true`  |
+| `showLegend`      | `true`, `false`, `1`, `0` | `true`  |
+
+Examples:
+
+```text
+https://poll.example.ch/embed/poll/abc123/results?view=bars&scale=1.2
+https://poll.example.ch/embed/poll/abc123/results?view=pie&transparent=true
+https://poll.example.ch/embed/poll/abc123/results?view=donut&showStatus=false
+```
+
+Example:
+
+```html
+<iframe
+  class="classroom-openpoll-frame"
+  src="https://poll.example.ch/embed/poll/abc123?transparent=true&compact=true&scale=1.2"
+  title="OpenPoll"
+  allow="clipboard-write"
+></iframe>
+```
+
+```css
+.classroom-openpoll-frame {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+}
+```
+
+Configure the exact origins observed in the deployed parent environments; do
+not guess them:
+
+```dotenv
+PUBLIC_CLASSROOMBOARD_ALLOWED_ORIGINS=https://classroom.example.ch,app://obsidian.md
+```
+
+This is intentionally a public setting and must never contain secrets. OpenPoll
+sends `openpoll:ready`, `openpoll:updated`, `openpoll:voted`, and throttled
+`openpoll:height-changed` messages only to configured origins. It accepts only
+the visual `openpoll:set-scale`, `openpoll:set-compact`, and `openpoll:refresh`
+commands from those origins. The read-only results view also accepts
+`openpoll:set-results-view` with `bars`, `pie`, or `donut`, changing the local
+visualization without navigation or a database mutation. Unknown sources,
+commands, poll IDs, payloads, and origins are ignored. No database-changing command is exposed through
+`postMessage`; future remote moderation requires an authenticated API.
+The wildcard origin `*` is ignored even if it is accidentally configured.
+The standalone Node server reads this variable at container runtime, so one
+image can be configured for different verified parent origins.
+
+```ts
+iframe.contentWindow?.postMessage(
+  {
+    source: 'classroomboard',
+    type: 'openpoll:set-scale',
+    pollId: 'abc123',
+    payload: { scale: 1.4 }
+  },
+  'https://poll.example.ch'
+);
+
+iframe.contentWindow?.postMessage(
+  {
+    source: 'classroomboard',
+    type: 'openpoll:set-results-view',
+    pollId: 'abc123',
+    payload: { view: 'pie' }
+  },
+  'https://poll.example.ch'
+);
+```
+
+Listen for height changes only after checking the OpenPoll origin:
+
+```ts
+window.addEventListener('message', (event) => {
+  if (event.origin !== 'https://poll.example.ch') return;
+  if (event.data?.source !== 'openpoll') return;
+  if (event.data?.type !== 'openpoll:height-changed') return;
+
+  const height = Number(event.data.payload?.height);
+  if (Number.isFinite(height)) iframe.style.height = `${height}px`;
+});
+```
+
+OpenPoll itself uses zero body margin and does not compensate for host padding.
+The Classroomboard plugin should remove padding only for its display view, for
+example (using the actual view type):
+
+```css
+.workspace-leaf-content[data-type='classroom-screen-display'] .view-content {
+  padding: 0;
+}
+```
+
+The application currently does not emit `X-Frame-Options` or a CSP
+`frame-ancestors` directive. If the reverse proxy adds frame protection, its
+allowlist must contain the verified Classroomboard/Obsidian origin; never use a
+wildcard or `ALLOWALL`. Verify whether the installed Obsidian version reports
+`app://obsidian.md` or another origin before production configuration.

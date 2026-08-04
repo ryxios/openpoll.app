@@ -19,6 +19,8 @@ import { parseMarkdownLinks } from '@/utils/links';
 import { trpc } from '@/lib/trpcs';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { useOpenPollEmbed } from '@/hooks/useOpenPollEmbed';
+import { getPollResultPath } from '@/lib/embed-params';
 
 const FormSchema = z.object({
   votes: z.array(z.number()).refine((value) => value.some((item) => item), {
@@ -26,21 +28,43 @@ const FormSchema = z.object({
   })
 });
 
-export function VoteForm({ poll: poll }: { poll: Poll }) {
+export function VoteForm({
+  poll: poll,
+  embed = false,
+  showHeader = true
+}: {
+  poll: Poll;
+  embed?: boolean;
+  showHeader?: boolean;
+}) {
   usePollViewTracker(poll.shortId);
   const { markPollAsVoted, hasVotedOnPoll } = useVotedPolls(poll.shortId);
-  const { data: pollData, isLoading } = useQuery(
+  const {
+    data: pollData,
+    isLoading,
+    refetch
+  } = useQuery(
     trpc.poll.get.queryOptions(poll.shortId, {
       initialData: poll
     })
   );
-  const vote = useMutation(trpc.poll.vote.mutationOptions({
-    onSuccess: () => {
-      pollData && markPollAsVoted();
-      window.location.href = `/poll/${poll.shortId}`;
-      toast.success('Your vote has been submitted.');
-    }
-  }));
+  const destination = getPollResultPath(poll.shortId, embed);
+  const { postEvent } = useOpenPollEmbed({
+    pollId: poll.shortId,
+    mode: 'vote',
+    refetch,
+    enabled: embed
+  });
+  const vote = useMutation(
+    trpc.poll.vote.mutationOptions({
+      onSuccess: () => {
+        pollData && markPollAsVoted();
+        postEvent('openpoll:voted');
+        window.location.assign(destination);
+        toast.success('Your vote has been submitted.');
+      }
+    })
+  );
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
@@ -49,9 +73,9 @@ export function VoteForm({ poll: poll }: { poll: Poll }) {
   });
   useEffect(() => {
     if (hasVotedOnPoll) {
-      window.location.href = `/poll/${poll.shortId}`;
+      window.location.assign(destination);
     }
-  }, [hasVotedOnPoll]);
+  }, [destination, hasVotedOnPoll]);
 
   async function onSubmit(data: z.infer<typeof FormSchema>) {
     try {
@@ -60,25 +84,31 @@ export function VoteForm({ poll: poll }: { poll: Poll }) {
         optionIds: data.votes
       });
     } catch (error) {
+      postEvent('openpoll:error', { operation: 'vote' });
       toast.error('An error occurred while voting.');
     }
   }
   if (isLoading) return <div>Loading...</div>;
 
   return (
-    <div>
+    <div className={embed ? 'openpoll-embed' : undefined}>
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="space-y-8 openpoll-embed-vote-form"
+        >
           <FormField
             control={form.control}
             name="votes"
             render={() => (
               <FormItem>
-                <div className="mb-4">
-                  <FormLabel className="text-2xl font-bold text-gray-900">
-                    {poll.question}
-                  </FormLabel>
-                </div>
+                {showHeader && (
+                  <div className="mb-4">
+                    <FormLabel className="text-2xl font-bold text-gray-900">
+                      {poll.question}
+                    </FormLabel>
+                  </div>
+                )}
                 {pollData!.options.map((item) => (
                   <FormField
                     key={item.id}
@@ -88,7 +118,7 @@ export function VoteForm({ poll: poll }: { poll: Poll }) {
                       return (
                         <FormItem
                           key={item.id}
-                          className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4 shadow"
+                          className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4 shadow openpoll-embed-vote-option"
                         >
                           <div className="space-y-1 leading-none">
                             <FormControl>
