@@ -6,6 +6,7 @@ export type PollEventType =
   | 'option_deleted'
   | 'poll_opened'
   | 'poll_closed'
+  | 'poll_deleted'
   | 'results_changed'
   | 'poll_reset';
 

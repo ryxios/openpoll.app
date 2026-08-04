@@ -11,22 +11,21 @@ import {
   CardHeader,
   CardTitle
 } from '@/components/ui/card';
-import { queryClient, trpc } from '@/lib/trpcs';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { trpc } from '@/lib/trpcs';
+import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
 
 const apiKeySchema = z.object({}); // As no fields are being validated, this is just a placeholder.
 
 export function SettingsForm() {
-  const { data } = useQuery(trpc.api.get.queryOptions());
-  const apiKeyQueryKey = trpc.api.get.queryKey();
-  const { mutate: rotateKey } = useMutation(trpc.api.rotate.mutationOptions({
-    onMutate: () => {
-      queryClient.cancelQueries({queryKey: apiKeyQueryKey})
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({queryKey: apiKeyQueryKey})
-    }
-  }))
+  const [generatedKey, setGeneratedKey] = useState('');
+  const { mutate: rotateKey } = useMutation(
+    trpc.api.rotate.mutationOptions({
+      onSuccess: (created) => {
+        setGeneratedKey(created?.apiKey ?? '');
+      }
+    })
+  );
 
   const { handleSubmit } = useForm({
     resolver: zodResolver(apiKeySchema)
@@ -70,18 +69,23 @@ export function SettingsForm() {
               className="flex flex-col gap-4"
             >
               <Input
-                defaultValue={data?.apiKey ?? ''}
-                value={data?.apiKey ?? ''}
+                value={generatedKey}
                 disabled
-                placeholder="API Key"
+                placeholder="No hashed API key yet"
               />
+              {generatedKey && (
+                <p className="text-sm text-amber-700">
+                  Copy this key now. It will not be shown again.
+                </p>
+              )}
               <div className="flex gap-2">
                 <Button type="submit">Rotate Key</Button>
 
                 <Button
                   type="button"
                   variant={'outline'}
-                  onClick={() => copyToClipboard(data?.apiKey ?? '')}
+                  onClick={() => copyToClipboard(generatedKey)}
+                  disabled={!generatedKey}
                 >
                   Copy
                 </Button>

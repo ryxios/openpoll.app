@@ -1,40 +1,19 @@
-import { polls, user } from '@/models/schema';
-import { db } from '@/utils/db';
 import type { APIRoute } from 'astro';
-import { eq } from 'drizzle-orm';
+import { requireApiKey } from '@/lib/api-auth';
+import { ApiError, apiErrorResponse, jsonResponse } from '@/lib/api-response';
+import { getPollForUser } from '@/lib/poll-service';
 
+// Backwards-compatible endpoint. New integrations should use
+// GET /api/classroomboard/polls/:shortId.
 export const GET: APIRoute = async ({ params, request }) => {
-  const authHeader = request.headers.get('Authorization');
-  const auth =
-    authHeader && authHeader.startsWith('Bearer ')
-      ? authHeader.substring(7)
-      : null;
-  const id = params.id;
-  if (!id) {
-    return new Response('Not found', { status: 404 });
+  try {
+    const apiAuth = await requireApiKey(request);
+    if (!params.id) throw new ApiError(404, 'NOT_FOUND', 'Poll not found.');
+
+    const poll = await getPollForUser(apiAuth.userId, params.id);
+    if (!poll) throw new ApiError(404, 'NOT_FOUND', 'Poll not found.');
+    return jsonResponse(poll);
+  } catch (error) {
+    return apiErrorResponse(error);
   }
-
-  if (!auth) {
-    return new Response('Unauthorized', { status: 401 });
-  }
-
-  return await db.transaction(async (tx) => {
-    const u = await tx.query.user.findFirst({
-      where: eq(user.api_key, auth)
-    });
-
-    const poll = await db.query.polls.findFirst({
-      where: eq(polls.shortId, id),
-      with: { options: true }
-    });
-
-    if (poll?.creatorId !== u?.id) {
-      return new Response('Unauthorized', { status: 401 });
-    }
-    return new Response(JSON.stringify(poll), {
-      headers: {
-        'Content-Type': 'application/json'
-      }
-    });
-  });
 };

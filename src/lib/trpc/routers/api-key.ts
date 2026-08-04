@@ -1,30 +1,28 @@
 import { authenticatedProcedure, router } from '../root';
-import { db, user } from '@/utils/db';
-import { eq } from 'drizzle-orm';
-import { nanoid } from 'nanoid';
+import { apiKeys } from '@/models/schema';
+import { db } from '@/utils/db';
+import { and, desc, eq, isNull } from 'drizzle-orm';
+import { createApiKeyForUser } from '@/lib/api-keys';
 
 export const apiKeyRouter = router({
-  get: authenticatedProcedure.query(async ({ input, ctx }) => {
-    const apiKey = await db.transaction(async (tx) => {
-      if (!ctx.user) {
-        return null;
-      }
-      const userID = ctx.user.id;
-      const foundUser = await tx.query.user.findFirst({
-        where: eq(user.id, userID)
-      });
-      return foundUser?.api_key ?? '';
+  get: authenticatedProcedure.query(async ({ ctx }) => {
+    if (!ctx.user) return null;
+
+    const key = await db.query.apiKeys.findFirst({
+      where: and(eq(apiKeys.userId, ctx.user.id), isNull(apiKeys.revokedAt)),
+      orderBy: desc(apiKeys.createdAt)
     });
-    return { apiKey };
+
+    return key
+      ? {
+          keyPrefix: key.keyPrefix,
+          name: key.name,
+          createdAt: key.createdAt.toISOString()
+        }
+      : null;
   }),
   rotate: authenticatedProcedure.mutation(async ({ ctx }) => {
-    if (!ctx.user) {
-      return;
-    }
-    const userID = ctx.user.id;
-    await db
-      .update(user)
-      .set({ api_key: `op_${nanoid(15)}` })
-      .where(eq(user.id, userID));
+    if (!ctx.user) return;
+    return createApiKeyForUser(ctx.user.id, 'OpenPoll settings', true);
   })
 });
