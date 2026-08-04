@@ -33,7 +33,7 @@ export function getPollResultColor(optionId: number): string {
   const paletteIndex =
     (((optionId - 1) % POLL_RESULT_COLORS.length) + POLL_RESULT_COLORS.length) %
     POLL_RESULT_COLORS.length;
-  return POLL_RESULT_COLORS[paletteIndex];
+  return `var(--poll-chart-${(paletteIndex % 5) + 1}, ${POLL_RESULT_COLORS[paletteIndex]})`;
 }
 
 export function buildPollResults(options: PollOption[]): PollResultsData {

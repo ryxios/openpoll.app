@@ -26,13 +26,16 @@ export const GET: APIRoute = async ({ params, request }) =>
         question: poll.question,
         isLocked: poll.isLocked,
         votes: poll.votes,
+        questionType: poll.questionType,
+        settings: poll.settingsJson,
+        theme: poll.theme,
         options: poll.options.map(({ id, option, votes }) => ({
           id,
           option,
           votes
         }))
       },
-      urls: buildPollUrls(request, poll.shortId)
+      urls: buildPollUrls(request, poll.shortId, poll.questionType)
     });
   });
 

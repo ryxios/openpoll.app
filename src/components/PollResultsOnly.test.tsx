@@ -15,6 +15,10 @@ function poll(votes: number, firstOption = 'Option A'): Poll {
     creatorId: 'test-user',
     isLocked: false,
     selectedPollOptionId: null,
+    questionType: 'choice',
+    settingsJson: null,
+    theme: 'default',
+    responses: [],
     options: [
       { id: 1, pollId: 1, option: firstOption, votes },
       { id: 2, pollId: 1, option: 'Option B', votes: 0 }

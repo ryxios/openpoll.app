@@ -2,6 +2,7 @@ import {
   account,
   apiKeys,
   pollOptions,
+  pollResponses,
   polls,
   session,
   user,
@@ -20,9 +21,11 @@ export type User = InferSelectModel<typeof user>;
 
 export type Poll = InferSelectModel<typeof polls> & {
   options: PollOption[];
+  responses: PollResponse[];
 };
 
 export type PollOption = InferSelectModel<typeof pollOptions>;
+export type PollResponse = InferSelectModel<typeof pollResponses>;
 
 export type VerificationToken = InferSelectModel<typeof verificationTokens>;
 

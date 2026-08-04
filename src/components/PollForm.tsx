@@ -9,6 +9,7 @@ import { trpc } from '@/lib/trpcs';
 import { useQuery } from '@tanstack/react-query';
 import { usePollRealtime } from './usePollRealtime';
 import { useOpenPollEmbed } from '@/hooks/useOpenPollEmbed';
+import PollResultsOnly from './PollResultsOnly';
 
 export function PollForm({
   poll: poll,
@@ -28,12 +29,14 @@ export function PollForm({
   const { hasVotedOnPoll } = useVotedPolls(poll.shortId);
   usePollViewTracker(poll.shortId);
 
-  const { data, refetch } = useQuery(
+  const query = useQuery(
     trpc.poll.get.queryOptions(poll.shortId, {
       initialData: poll,
       refetchInterval: 30000
-    })
+    } as never) as never
   );
+  const data = query.data as Poll | undefined;
+  const { refetch } = query;
 
   const { postEvent } = useOpenPollEmbed({
     pollId: poll.shortId,
@@ -177,10 +180,20 @@ export function PollForm({
       {(showHeader || showStatistics) && (
         <div className="border-b border-gray-200 mb-6"></div>
       )}
-      <PollOptions
-        options={data?.options ?? []}
-        selectedPollOptionId={data?.selectedPollOptionId ?? undefined}
-      />
+      {data && data.questionType !== 'choice' ? (
+        <PollResultsOnly
+          poll={data}
+          showQuestion={false}
+          showEventName={false}
+          showStatus={false}
+          showTotalVotes={false}
+        />
+      ) : (
+        <PollOptions
+          options={data?.options ?? []}
+          selectedPollOptionId={data?.selectedPollOptionId ?? undefined}
+        />
+      )}
       <div className="flex justify-between openpoll-embed-actions">
         <HasVotedButton hasVotedOnPoll={hasVotedOnPoll} />
         <EditButton />

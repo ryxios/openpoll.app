@@ -21,6 +21,16 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useOpenPollEmbed } from '@/hooks/useOpenPollEmbed';
 import { getPollResultPath } from '@/lib/embed-params';
+import {
+  parsePollSettings,
+  type RankingPollSettings,
+  type ScalePollSettings,
+  type TextPollSettings
+} from '@/lib/poll-types';
+import { WordcloudVoteForm } from './vote/WordcloudVoteForm';
+import { ScaleVoteForm } from './vote/ScaleVoteForm';
+import { TextVoteForm } from './vote/TextVoteForm';
+import { RankingVoteForm } from './vote/RankingVoteForm';
 
 const FormSchema = z.object({
   votes: z.array(z.number()).refine((value) => value.some((item) => item), {
@@ -39,15 +49,13 @@ export function VoteForm({
 }) {
   usePollViewTracker(poll.shortId);
   const { markPollAsVoted, hasVotedOnPoll } = useVotedPolls(poll.shortId);
-  const {
-    data: pollData,
-    isLoading,
-    refetch
-  } = useQuery(
+  const pollQuery = useQuery(
     trpc.poll.get.queryOptions(poll.shortId, {
       initialData: poll
-    })
+    } as never) as never
   );
+  const pollData = pollQuery.data as Poll | undefined;
+  const { isLoading, refetch } = pollQuery;
   const destination = getPollResultPath(poll.shortId, embed);
   const { postEvent } = useOpenPollEmbed({
     pollId: poll.shortId,
@@ -56,10 +64,16 @@ export function VoteForm({
     enabled: embed
   });
   const vote = useMutation(
-    trpc.poll.vote.mutationOptions({
-      onSuccess: () => {
+    trpc.poll.submitResponse.mutationOptions({
+      onSuccess: (feedback) => {
         pollData && markPollAsVoted();
         postEvent('openpoll:voted');
+        if (typeof feedback?.isCorrect === 'boolean') {
+          toast[feedback.isCorrect ? 'success' : 'error'](
+            feedback.isCorrect ? 'Richtig!' : 'Leider falsch.',
+            { description: feedback.explanation }
+          );
+        }
         window.location.assign(destination);
         toast.success('Your vote has been submitted.');
       }
@@ -80,6 +94,7 @@ export function VoteForm({
   async function onSubmit(data: z.infer<typeof FormSchema>) {
     try {
       await vote.mutateAsync({
+        questionType: poll.questionType === 'quiz' ? 'quiz' : 'choice',
         shortId: poll.shortId,
         optionIds: data.votes
       });
@@ -89,6 +104,66 @@ export function VoteForm({
     }
   }
   if (isLoading) return <div>Loading...</div>;
+  if (!pollData) return <div>Poll not found.</div>;
+  if (pollData.isLocked)
+    return <div role="status">Diese Abstimmung ist geschlossen.</div>;
+
+  const submitSpecial = async (
+    payload:
+      | { questionType: 'scale'; value: number }
+      | { questionType: 'text'; text: string }
+      | { questionType: 'ranking'; optionIds: number[] }
+  ) => {
+    try {
+      await vote.mutateAsync({ ...payload, shortId: poll.shortId });
+    } catch {
+      postEvent('openpoll:error', { operation: 'vote' });
+      toast.error('Die Antwort konnte nicht gespeichert werden.');
+    }
+  };
+
+  const settings = parsePollSettings(
+    pollData.questionType,
+    pollData.settingsJson
+  );
+  if (pollData.questionType === 'wordcloud') {
+    return <WordcloudVoteForm poll={pollData} showQuestion={showHeader} />;
+  }
+  if (pollData.questionType !== 'choice' && pollData.questionType !== 'quiz') {
+    return (
+      <div className={embed ? 'openpoll-embed space-y-5' : 'space-y-5'}>
+        {showHeader && (
+          <h1 className="text-2xl font-bold">{pollData.question}</h1>
+        )}
+        {pollData.questionType === 'scale' && (
+          <ScaleVoteForm
+            settings={settings as ScalePollSettings}
+            disabled={vote.isPending}
+            onSubmit={(value) =>
+              submitSpecial({ questionType: 'scale', value })
+            }
+          />
+        )}
+        {pollData.questionType === 'text' && (
+          <TextVoteForm
+            settings={settings as TextPollSettings}
+            disabled={vote.isPending}
+            onSubmit={(text) => submitSpecial({ questionType: 'text', text })}
+          />
+        )}
+        {pollData.questionType === 'ranking' && (
+          <RankingVoteForm
+            options={pollData.options}
+            maxRankedItems={(settings as RankingPollSettings).maxRankedItems}
+            disabled={vote.isPending}
+            onSubmit={(optionIds) =>
+              submitSpecial({ questionType: 'ranking', optionIds })
+            }
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={embed ? 'openpoll-embed' : undefined}>
@@ -109,7 +184,7 @@ export function VoteForm({
                     </FormLabel>
                   </div>
                 )}
-                {pollData!.options.map((item) => (
+                {pollData.options.map((item) => (
                   <FormField
                     key={item.id}
                     control={form.control}

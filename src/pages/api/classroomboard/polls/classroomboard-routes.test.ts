@@ -81,7 +81,9 @@ describe('Classroomboard poll routes', () => {
       event: 'Lesson',
       question: 'Question?',
       options: ['A', 'B'],
-      isLocked: false
+      isLocked: false,
+      questionType: 'choice',
+      theme: 'default'
     });
     expect(payload.urls).toMatchObject({
       voteUrl: 'https://poll.example/poll/poll-a/vote',

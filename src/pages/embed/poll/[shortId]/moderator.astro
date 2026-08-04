@@ -33,6 +33,7 @@ const options = parseEmbedParams(Astro.url.searchParams);
   compact={options.compact}
   scale={options.scale}
   showHeader={options.showHeader}
+  theme={Astro.url.searchParams.has('theme') ? options.theme : poll.theme}
 >
   <ModeratorFormWrapper
     client:load

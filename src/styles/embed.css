@@ -1,3 +1,111 @@
+html[data-poll-theme] {
+  --poll-bg: #ffffff;
+  --poll-surface: #f8fafc;
+  --poll-text: #0f172a;
+  --poll-muted: #64748b;
+  --poll-accent: #2563eb;
+  --poll-accent-2: #16a34a;
+  --poll-chart-1: #2563eb;
+  --poll-chart-2: #dc2626;
+  --poll-chart-3: #16a34a;
+  --poll-chart-4: #ca8a04;
+  --poll-chart-5: #9333ea;
+  --background: var(--poll-bg);
+  --foreground: var(--poll-text);
+  --card: var(--poll-surface);
+  --card-foreground: var(--poll-text);
+  --muted-foreground: var(--poll-muted);
+  --primary: var(--poll-accent);
+}
+html[data-poll-theme='minimal'] {
+  --poll-surface: #fff;
+  --poll-accent: #334155;
+}
+html[data-poll-theme='dark'] {
+  --poll-bg: #020617;
+  --poll-surface: #0f172a;
+  --poll-text: #e5e7eb;
+  --poll-muted: #94a3b8;
+  --poll-accent: #60a5fa;
+  --poll-accent-2: #34d399;
+  --poll-chart-1: #60a5fa;
+  --poll-chart-2: #f87171;
+  --poll-chart-3: #34d399;
+  --poll-chart-4: #facc15;
+  --poll-chart-5: #c084fc;
+  color-scheme: dark;
+}
+html[data-poll-theme='classroom'] {
+  --poll-bg: #f0f9ff;
+  --poll-surface: #fff;
+  --poll-text: #0c4a6e;
+  --poll-accent: #0284c7;
+  --poll-accent-2: #65a30d;
+}
+html[data-poll-theme='pastel'] {
+  --poll-bg: #fff7ed;
+  --poll-surface: #ffedd5;
+  --poll-text: #431407;
+  --poll-muted: #9a3412;
+  --poll-accent: #fb7185;
+  --poll-accent-2: #38bdf8;
+  --poll-chart-1: #fb7185;
+  --poll-chart-2: #38bdf8;
+  --poll-chart-3: #6ee7b7;
+  --poll-chart-4: #fcd34d;
+  --poll-chart-5: #c4b5fd;
+}
+html[data-poll-theme='forest'] {
+  --poll-bg: #f0fdf4;
+  --poll-surface: #dcfce7;
+  --poll-text: #14532d;
+  --poll-accent: #15803d;
+  --poll-accent-2: #84cc16;
+  --poll-chart-1: #15803d;
+  --poll-chart-2: #65a30d;
+  --poll-chart-3: #0f766e;
+  --poll-chart-4: #a16207;
+  --poll-chart-5: #166534;
+}
+html[data-poll-theme='ocean'] {
+  --poll-bg: #ecfeff;
+  --poll-surface: #cffafe;
+  --poll-text: #164e63;
+  --poll-accent: #0891b2;
+  --poll-accent-2: #2563eb;
+  --poll-chart-1: #0891b2;
+  --poll-chart-2: #2563eb;
+  --poll-chart-3: #0d9488;
+  --poll-chart-4: #38bdf8;
+  --poll-chart-5: #6366f1;
+}
+html[data-poll-theme='sunset'] {
+  --poll-bg: #fff7ed;
+  --poll-surface: #ffedd5;
+  --poll-text: #7c2d12;
+  --poll-accent: #ea580c;
+  --poll-accent-2: #e11d48;
+  --poll-chart-1: #ea580c;
+  --poll-chart-2: #e11d48;
+  --poll-chart-3: #f59e0b;
+  --poll-chart-4: #db2777;
+  --poll-chart-5: #7c3aed;
+}
+html[data-poll-theme='high-contrast'] {
+  --poll-bg: #000;
+  --poll-surface: #000;
+  --poll-text: #fff;
+  --poll-muted: #fff;
+  --poll-accent: #ff0;
+  --poll-accent-2: #0ff;
+  --poll-chart-1: #ff0;
+  --poll-chart-2: #0ff;
+  --poll-chart-3: #f0f;
+  --poll-chart-4: #0f0;
+  --poll-chart-5: #fff;
+  color-scheme: dark;
+}
+
 html[data-embed='true'],
 html[data-embed='true'] body {
   width: 100%;
@@ -9,6 +117,8 @@ html[data-embed='true'] body {
 
 html[data-embed='true'] body {
   overflow: auto;
+  background: var(--poll-bg);
+  color: var(--poll-text);
 }
 
 html[data-embed='true'] #openpoll-embed-root {
@@ -141,12 +251,67 @@ html[data-embed='true'] .openpoll-embed-moderator-option > div {
   font-size: calc(0.9rem * var(--openpoll-scale));
 }
 
+.openpoll-wordcloud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(0.75rem * var(--openpoll-scale, 1));
+}
+
+.openpoll-wordcloud-svg {
+  display: block;
+  width: 100%;
+  height: calc(32rem * var(--openpoll-scale, 1));
+  max-height: 75vh;
+  overflow: visible;
+}
+
+.openpoll-wordcloud-term {
+  fill: var(--poll-muted, var(--muted-foreground));
+  transition:
+    font-size 300ms ease,
+    transform 300ms ease,
+    fill 300ms ease;
+}
+
+.openpoll-wordcloud-term[data-weight='high'] {
+  fill: var(--poll-accent, var(--primary));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .openpoll-wordcloud-term {
+    transition: none;
+  }
+}
+
+.openpoll-wordcloud-word,
+.openpoll-text-card {
+  padding: calc(0.75rem * var(--openpoll-scale, 1));
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--poll-surface, var(--card));
+  overflow-wrap: anywhere;
+}
+
+.openpoll-text-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.openpoll-results-bar-fill {
+  background: var(--poll-accent, #2563eb);
+}
+
 .openpoll-results-only {
   display: grid;
   width: 100%;
   min-width: 0;
   gap: calc(1.25rem * var(--openpoll-scale));
-  color: var(--foreground);
+  color: var(--poll-text, var(--foreground));
 }
 
 .openpoll-results-header {
@@ -183,7 +348,7 @@ html[data-embed='true'] .openpoll-embed-moderator-option > div {
   height: calc(0.65rem * var(--openpoll-scale));
   flex: 0 0 auto;
   border-radius: 9999px;
-  background: #16a34a;
+  background: var(--poll-accent-2, #16a34a);
 }
 
 .openpoll-results-status-dot.is-closed {

@@ -16,7 +16,10 @@ const caller = createCaller({
 const poll = (await caller.poll.get(shortId)) as Poll | undefined;
 if (!poll) return new Response('Poll not found', { status: 404 });
 
-const options = parseResultsEmbedParams(Astro.url.searchParams);
+const options = parseResultsEmbedParams(
+  Astro.url.searchParams,
+  poll.questionType
+);
 ---
 
 <EmbedLayout
@@ -25,6 +28,7 @@ const options = parseResultsEmbedParams(Astro.url.searchParams);
   compact={options.compact}
   scale={options.scale}
   showHeader={options.showQuestion}
+  theme={Astro.url.searchParams.has('theme') ? options.theme : poll.theme}
 >
   <PollResultsOnly
     client:load

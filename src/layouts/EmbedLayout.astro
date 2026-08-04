@@ -1,6 +1,7 @@
 ---
 import '@/styles/global.css';
 import '@/styles/embed.css';
+import type { PollTheme } from '@/lib/poll-types';
 
 interface Props {
   title?: string;
@@ -8,6 +9,7 @@ interface Props {
   compact?: boolean;
   scale?: number;
   showHeader?: boolean;
+  theme?: PollTheme;
 }
 
 const {
@@ -15,7 +17,8 @@ const {
   transparent = false,
   compact = false,
   scale = 1,
-  showHeader = true
+  showHeader = true,
+  theme = 'default'
 } = Astro.props;
 const safeScale = Number.isFinite(scale)
   ? Math.min(Math.max(scale, 0.75), 2)
@@ -33,6 +36,7 @@ const allowedParentOrigins =
   data-compact={String(compact)}
   data-transparent={String(transparent)}
   data-show-header={String(showHeader)}
+  data-poll-theme={theme}
   data-allowed-parent-origins={allowedParentOrigins}
   style={`--openpoll-scale: ${safeScale};`}
 >
