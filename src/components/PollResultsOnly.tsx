@@ -10,6 +10,20 @@ import { buildChartSegments, buildPollResults } from '@/lib/poll-results';
 import { trpc } from '@/lib/trpcs';
 import { usePollRealtime } from './usePollRealtime';
 import { useOpenPollEmbed } from '@/hooks/useOpenPollEmbed';
+import { WordcloudResult } from './results/WordcloudResult';
+import { aggregateWordcloudResponses } from '@/lib/wordcloud';
+import {
+  buildQuizResults,
+  buildRankingResults,
+  buildScaleResults,
+  buildWordcloudResults
+} from '@/lib/response-results';
+import {
+  parsePollSettings,
+  type QuizPollSettings,
+  type ScalePollSettings,
+  type TextPollSettings
+} from '@/lib/poll-types';
 
 export interface PollResultsOnlyProps {
   poll: Poll;
@@ -56,7 +70,7 @@ function PollResultsOnlyContent({
     trpc.poll.get.queryOptions(poll.shortId, {
       initialData: poll,
       refetchInterval: 30000
-    }) as never
+    } as never) as never
   );
   const data = pollQuery.data as Poll | undefined;
   const { refetch, isError } = pollQuery;
@@ -87,6 +101,19 @@ function PollResultsOnlyContent({
   );
   const segments = useMemo(() => buildChartSegments(results), [results]);
   const hasResults = totalOptionVotes > 0;
+
+  if (data && data.questionType !== 'choice' && data.questionType !== 'quiz') {
+    return (
+      <SpecialResults
+        poll={data}
+        view={currentView}
+        compact={compact}
+        showQuestion={showQuestion}
+        showStatus={showStatus}
+        showTotalVotes={showTotalVotes}
+      />
+    );
+  }
 
   return (
     <section
@@ -132,13 +159,13 @@ function PollResultsOnlyContent({
         </p>
       )}
 
-      {currentView === 'bars' ? (
+      {currentView === 'bars' || currentView === 'quiz-bars' ? (
         <BarsView
           results={results}
           showVoteCounts={showVoteCounts}
           showPercentages={showPercentages}
         />
-      ) : (
+      ) : currentView === 'pie' || currentView === 'donut' ? (
         <ChartView
           view={currentView}
           pollVotes={data?.votes ?? 0}
@@ -149,8 +176,244 @@ function PollResultsOnlyContent({
           showPercentages={showPercentages}
           showLegend={showLegend}
         />
+      ) : null}
+      {data?.questionType === 'quiz' && <QuizSummary poll={data} />}
+    </section>
+  );
+}
+
+function ResultsHeader({
+  poll,
+  showQuestion,
+  showStatus
+}: {
+  poll: Poll;
+  showQuestion: boolean;
+  showStatus: boolean;
+}) {
+  return (
+    <header className="openpoll-results-header">
+      {showQuestion && (
+        <h1 className="openpoll-results-question">{poll.question}</h1>
+      )}
+      {showStatus && (
+        <p className="openpoll-results-status">
+          <span
+            className={`openpoll-results-status-dot ${poll.isLocked ? 'is-closed' : 'is-open'}`}
+          />
+          {poll.isLocked ? 'Geschlossen' : 'Geöffnet'}
+        </p>
+      )}
+    </header>
+  );
+}
+
+function SpecialResults({
+  poll,
+  view,
+  compact,
+  showQuestion,
+  showStatus,
+  showTotalVotes
+}: {
+  poll: Poll;
+  view: ResultsView;
+  compact: boolean;
+  showQuestion: boolean;
+  showStatus: boolean;
+  showTotalVotes: boolean;
+}) {
+  const responses = poll.responses ?? [];
+  return (
+    <section
+      className="openpoll-results-only"
+      data-results-view={view}
+      data-compact={compact}
+    >
+      <ResultsHeader
+        poll={poll}
+        showQuestion={showQuestion}
+        showStatus={showStatus}
+      />
+      {showTotalVotes && (
+        <p>
+          <strong>{poll.votes}</strong> Antworten
+        </p>
+      )}
+      {poll.questionType === 'wordcloud' && (
+        <WordcloudResults
+          poll={poll}
+          responses={responses}
+          list={view === 'word-list'}
+        />
+      )}
+      {poll.questionType === 'scale' && (
+        <ScaleResults poll={poll} averageOnly={view === 'scale-average'} />
+      )}
+      {poll.questionType === 'text' && (
+        <TextResults poll={poll} cards={view === 'text-cards'} />
+      )}
+      {poll.questionType === 'ranking' && (
+        <RankingResults poll={poll} list={view === 'ranking-list'} />
       )}
     </section>
+  );
+}
+
+function WordcloudResults({
+  poll,
+  responses,
+  list
+}: {
+  poll: Poll;
+  responses: Poll['responses'];
+  list: boolean;
+}) {
+  const settings = parsePollSettings(
+    'wordcloud',
+    poll.settingsJson
+  ) as import('@/lib/poll-types').WordcloudPollSettings;
+  if (!settings.showImmediately && !poll.isLocked)
+    return (
+      <p className="openpoll-results-empty">
+        Die Wordcloud wird nach dem Schließen angezeigt.
+      </p>
+    );
+  const data = aggregateWordcloudResponses(responses);
+  const results = buildWordcloudResults(responses);
+  if (!results.length)
+    return <p className="openpoll-results-empty">Noch keine Ergebnisse</p>;
+  if (!list) return <WordcloudResult pollId={poll.shortId} words={data} />;
+  return (
+    <div className="space-y-2" aria-label="Wortliste">
+      {results.map((item) => (
+        <div key={item.text} className="openpoll-wordcloud-word">
+          <span>{item.text}</span> <small>× {item.count}</small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ScaleResults({
+  poll,
+  averageOnly
+}: {
+  poll: Poll;
+  averageOnly: boolean;
+}) {
+  const results = buildScaleResults(poll.responses);
+  const settings = parsePollSettings(
+    'scale',
+    poll.settingsJson
+  ) as ScalePollSettings;
+  if (!results.count)
+    return <p className="openpoll-results-empty">Noch keine Ergebnisse</p>;
+  return (
+    <div className="space-y-4">
+      <p className="text-2xl font-bold">
+        Durchschnitt: {results.average?.toFixed(2)} / {settings.max}
+      </p>
+      <p>Median: {results.median}</p>
+      {!averageOnly && (
+        <div className="openpoll-results-bars">
+          {results.distribution.map((item) => (
+            <div className="openpoll-results-bar-item" key={item.value}>
+              <div className="openpoll-results-bar-header">
+                <span>{item.value}</span>
+                <span>{item.count}</span>
+              </div>
+              <div className="openpoll-results-bar-track">
+                <div
+                  className="openpoll-results-bar-fill"
+                  style={{
+                    width: `${(item.count / Math.max(...results.distribution.map((entry) => entry.count))) * 100}%`
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TextResults({ poll, cards }: { poll: Poll; cards: boolean }) {
+  const settings = parsePollSettings(
+    'text',
+    poll.settingsJson
+  ) as TextPollSettings;
+  if (!settings.showResponsesLive && !poll.isLocked)
+    return (
+      <p className="openpoll-results-empty">
+        Antworten werden nach dem Schließen angezeigt.
+      </p>
+    );
+  const responses = poll.responses.filter((response) => response.textValue);
+  return (
+    <ol className={cards ? 'openpoll-text-cards' : 'space-y-2'}>
+      {responses.map((response) => (
+        <li className={cards ? 'openpoll-text-card' : ''} key={response.id}>
+          {response.textValue}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function RankingResults({ poll, list }: { poll: Poll; list: boolean }) {
+  const results = buildRankingResults(poll.options, poll.responses);
+  return (
+    <ol className="space-y-3">
+      {results.map((item, index) => (
+        <li key={item.id} className="openpoll-results-bar-item">
+          <div className="openpoll-results-bar-header">
+            <span>
+              {index + 1}. {item.label}
+            </span>
+            <span>
+              {item.averageRank ? `Ø ${item.averageRank.toFixed(2)}` : '–'}
+            </span>
+          </div>
+          {!list && (
+            <div className="openpoll-results-bar-track">
+              <div
+                className="openpoll-results-bar-fill"
+                style={{
+                  width: item.averageRank ? `${100 / item.averageRank}%` : '0%'
+                }}
+              />
+            </div>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function QuizSummary({ poll }: { poll: Poll }) {
+  const settings = parsePollSettings(
+    'quiz',
+    poll.settingsJson
+  ) as QuizPollSettings;
+  const visible =
+    settings.showCorrectAfterVote ||
+    (poll.isLocked && settings.showCorrectWhenClosed);
+  if (!visible) return null;
+  const quiz = buildQuizResults(poll.responses);
+  return (
+    <aside className="rounded-md border p-4">
+      <strong>{quiz.percentageCorrect.toFixed(1)} % korrekt</strong>
+      {settings.explanation && <p>{settings.explanation}</p>}
+      <p>
+        Richtige Antwort:{' '}
+        {poll.options
+          .filter((option) => settings.correctOptionIds.includes(option.id))
+          .map((option) => option.option)
+          .join(', ')}
+      </p>
+    </aside>
   );
 }
 

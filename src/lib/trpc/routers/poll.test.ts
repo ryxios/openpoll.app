@@ -40,11 +40,22 @@ describe('vote realtime publication', () => {
     const where = vi.fn().mockResolvedValue(undefined);
     const set = vi.fn(() => ({ where }));
     const update = vi.fn(() => ({ set }));
-    const findFirst = vi.fn().mockResolvedValue({ id: 10 });
+    const findFirst = vi
+      .fn()
+      .mockResolvedValue({
+        id: 10,
+        questionType: 'choice',
+        isLocked: false,
+        settingsJson: { allowMultiple: true }
+      });
+    const selectWhere = vi.fn().mockResolvedValue([{ id: 1 }, { id: 2 }]);
+    const from = vi.fn(() => ({ where: selectWhere }));
+    const select = vi.fn(() => ({ from }));
     transaction.mockImplementationOnce(async (callback) =>
       callback({
         query: { polls: { findFirst } },
-        update
+        update,
+        select
       })
     );
     const events = vi.fn();
@@ -56,7 +67,7 @@ describe('vote realtime publication', () => {
     });
 
     expect(findFirst).toHaveBeenCalledOnce();
-    expect(update).toHaveBeenCalledTimes(3);
+    expect(update).toHaveBeenCalledTimes(2);
     expect(events).toHaveBeenCalledOnce();
     expect(events).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'vote', pollId: 'poll-a' })

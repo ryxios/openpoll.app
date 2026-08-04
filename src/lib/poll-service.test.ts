@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { pollOptions, polls } from '@/models/schema';
+import { pollOptions, pollResponses, polls } from '@/models/schema';
 
 const mocks = vi.hoisted(() => ({
   transaction: vi.fn(),
@@ -51,6 +51,7 @@ describe('owner-scoped poll service transactions', () => {
     const where = vi.fn().mockResolvedValue(undefined);
     const set = vi.fn(() => ({ where }));
     const update = vi.fn(() => ({ set }));
+    const remove = vi.fn(() => ({ where }));
     const findFirst = vi.fn().mockResolvedValue({
       id: 10,
       shortId: 'poll-a',
@@ -58,7 +59,7 @@ describe('owner-scoped poll service transactions', () => {
       votes: 9
     });
     mocks.transaction.mockImplementation((callback) =>
-      callback({ query: { polls: { findFirst } }, update })
+      callback({ query: { polls: { findFirst } }, update, delete: remove })
     );
 
     await expect(resetPollForUser('user-a', 'poll-a')).resolves.toMatchObject({
@@ -69,7 +70,8 @@ describe('owner-scoped poll service transactions', () => {
     expect(update).toHaveBeenNthCalledWith(2, polls);
     expect(set).toHaveBeenNthCalledWith(1, { votes: 0 });
     expect(set).toHaveBeenNthCalledWith(2, { votes: 0 });
-    expect(where).toHaveBeenCalledTimes(2);
+    expect(where).toHaveBeenCalledTimes(3);
+    expect(remove).toHaveBeenCalledWith(pollResponses);
   });
 
   it('changes nothing when the poll is not owned by the user', async () => {
@@ -111,6 +113,7 @@ describe('owner-scoped poll service transactions', () => {
 
     await expect(deletePollForUser('user-a', 'poll-a')).resolves.toBe(true);
     expect(remove).toHaveBeenNthCalledWith(1, pollOptions);
-    expect(remove).toHaveBeenNthCalledWith(2, polls);
+    expect(remove).toHaveBeenNthCalledWith(2, pollResponses);
+    expect(remove).toHaveBeenNthCalledWith(3, polls);
   });
 });

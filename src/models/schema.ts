@@ -2,11 +2,19 @@ import {
   index,
   integer,
   primaryKey,
+  real,
   sqliteTable,
   text
 } from 'drizzle-orm/sqlite-core';
 import { nanoid } from 'nanoid';
 import { relations, sql } from 'drizzle-orm';
+import type {
+  PollQuestionType,
+  PollSettings,
+  PollTheme
+} from '@/lib/poll-types';
+
+export type PollResponseType = PollQuestionType | 'word';
 
 export const user = sqliteTable('user', {
   id: text('id').primaryKey(),
@@ -128,13 +136,45 @@ export const polls = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     isLocked: integer('isLocked', { mode: 'boolean' }).notNull().default(false),
-    selectedPollOptionId: integer('selectedPollOptionId')
+    selectedPollOptionId: integer('selectedPollOptionId'),
+    questionType: text('question_type')
+      .$type<PollQuestionType>()
+      .notNull()
+      .default('choice'),
+    settingsJson: text('settings_json', { mode: 'json' }).$type<PollSettings>(),
+    theme: text('theme').$type<PollTheme>().notNull().default('default')
   },
   (table) => {
     return {
       shortIdx: index('shortid_idx').on(table.shortId)
     };
   }
+);
+
+export const pollResponses = sqliteTable(
+  'pollResponses',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    pollId: integer('pollId')
+      .notNull()
+      .references(() => polls.id, { onDelete: 'cascade' }),
+    responseType: text('responseType').$type<PollResponseType>().notNull(),
+    participantId: text('participantId'),
+    normalizedValue: text('normalizedValue'),
+    textValue: text('textValue'),
+    numberValue: real('numberValue'),
+    jsonValue: text('jsonValue', { mode: 'json' }).$type<unknown>(),
+    createdAt: integer('createdAt', { mode: 'timestamp' })
+      .$defaultFn(() => new Date())
+      .notNull()
+  },
+  (table) => ({
+    pollIdIdx: index('pollResponses_pollId_idx').on(table.pollId),
+    pollParticipantIdx: index('pollResponses_pollParticipant_idx').on(
+      table.pollId,
+      table.participantId
+    )
+  })
 );
 
 export const pollOptions = sqliteTable(
@@ -153,9 +193,14 @@ export const pollOptions = sqliteTable(
 );
 
 export const pollsRelations = relations(polls, ({ many }) => ({
-  options: many(pollOptions)
+  options: many(pollOptions),
+  responses: many(pollResponses)
 }));
 
 export const pollOptionsRelations = relations(pollOptions, ({ one }) => ({
   creator: one(polls, { fields: [pollOptions.pollId], references: [polls.id] })
+}));
+
+export const pollResponsesRelations = relations(pollResponses, ({ one }) => ({
+  poll: one(polls, { fields: [pollResponses.pollId], references: [polls.id] })
 }));

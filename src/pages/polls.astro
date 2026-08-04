@@ -18,7 +18,8 @@ const user = session.user as User;
 const userPolls = await db.query.polls.findMany({
   where: eq(polls.creatorId, user.id),
   with: {
-    options: true
+    options: true,
+    responses: true
   }
 });
 ---

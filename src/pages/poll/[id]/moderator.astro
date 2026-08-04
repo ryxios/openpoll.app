@@ -22,5 +22,5 @@ const poll = (await caller.poll.get(id)) as Poll;
 ---
 
 <SiteLayout currentPage="Moderation" title={poll.question} titleStart="Edit">
-  <ModeratorFormWrapper client:load poll={poll} />
+  <ModeratorFormWrapper client:load poll={poll} baseUrl={Astro.url.origin} />
 </SiteLayout>

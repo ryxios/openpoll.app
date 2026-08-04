@@ -7,11 +7,13 @@ import { queryClient } from '@/lib/trpcs';
 const ModeratorFormWrapper = ({
   poll,
   embed = false,
-  showHeader = true
+  showHeader = true,
+  baseUrl
 }: {
   poll: Poll;
   embed?: boolean;
   showHeader?: boolean;
+  baseUrl?: string;
 }) => {
   return (
     <QueryClientProvider client={queryClient}>
@@ -19,6 +21,7 @@ const ModeratorFormWrapper = ({
         poll={poll}
         embed={embed}
         showHeader={showHeader}
+        baseUrl={baseUrl}
       ></ModeratorForm>
       <Toaster />
     </QueryClientProvider>

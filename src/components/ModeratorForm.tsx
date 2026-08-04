@@ -7,22 +7,27 @@ import { queryClient, trpc } from '@/lib/trpcs';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { usePollRealtime } from './usePollRealtime';
 import { useOpenPollEmbed } from '@/hooks/useOpenPollEmbed';
+import { EmbedLinkBuilder } from './EmbedLinkBuilder';
 
 export function ModeratorForm({
   poll,
   embed = false,
-  showHeader = true
+  showHeader = true,
+  baseUrl
 }: {
   poll: Poll;
   embed?: boolean;
   showHeader?: boolean;
+  baseUrl?: string;
 }) {
-  const { data, refetch } = useQuery(
+  const query = useQuery(
     trpc.poll.get.queryOptions(poll.shortId, {
       initialData: poll,
       refetchInterval: 30000
-    })
+    } as never) as never
   );
+  const data = query.data as Poll | undefined;
+  const { refetch } = query;
   const { postEvent } = useOpenPollEmbed({
     pollId: poll.shortId,
     mode: 'moderator',
@@ -115,7 +120,7 @@ export function ModeratorForm({
         })
         .map((item: PollOption) => (
           <div
-            className={`flex flex-wrap items-start justify-between p-4 shadow openpoll-embed-moderator-option ${data.selectedPollOptionId === item.id ? 'bg-green-100 border border-green-500' : ''}`}
+            className={`flex flex-wrap items-start justify-between p-4 shadow openpoll-embed-moderator-option ${data?.selectedPollOptionId === item.id ? 'bg-green-100 border border-green-500' : ''}`}
             key={item.id}
           >
             <div className="text-sm font-normal break-words flex-auto min-w-0 mb-2 sm:mb-0">
@@ -156,6 +161,7 @@ export function ModeratorForm({
         </div>
         <Button variant="destructive">Delete Poll</Button>
       </div>
+      {!embed && baseUrl && <EmbedLinkBuilder poll={poll} baseUrl={baseUrl} />}
     </div>
   );
 }

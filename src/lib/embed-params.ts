@@ -7,9 +7,22 @@ export interface EmbedParams {
   transparent: boolean;
   showHeader: boolean;
   showStatistics: boolean;
+  theme: PollTheme;
 }
 
-export type ResultsView = 'bars' | 'pie' | 'donut';
+export type ResultsView =
+  | 'bars'
+  | 'pie'
+  | 'donut'
+  | 'wordcloud'
+  | 'word-list'
+  | 'scale-distribution'
+  | 'scale-average'
+  | 'text-cards'
+  | 'text-list'
+  | 'ranking-bars'
+  | 'ranking-list'
+  | 'quiz-bars';
 
 export interface ResultsEmbedParams {
   view: ResultsView;
@@ -23,6 +36,7 @@ export interface ResultsEmbedParams {
   showVoteCounts: boolean;
   showPercentages: boolean;
   showLegend: boolean;
+  theme: PollTheme;
 }
 
 export function parseScale(value: string | null): number {
@@ -48,23 +62,40 @@ export function parseEmbedParams(searchParams: URLSearchParams): EmbedParams {
     scale: parseScale(searchParams.get('scale')),
     compact: parseBoolean(searchParams.get('compact'), false),
     transparent: parseBoolean(searchParams.get('transparent'), false),
-    showHeader: parseBoolean(searchParams.get('showHeader'), true),
-    showStatistics: parseBoolean(searchParams.get('showStatistics'), true)
+    showHeader: searchParams.has('showHeader')
+      ? parseBoolean(searchParams.get('showHeader'), true)
+      : parseBoolean(searchParams.get('showQuestion'), true),
+    showStatistics: parseBoolean(searchParams.get('showStatistics'), true),
+    theme: parsePollTheme(searchParams.get('theme'))
   };
 }
 
-export function parseResultsView(value: string | null): ResultsView {
-  if (value === 'bars' || value === 'pie' || value === 'donut') return value;
-  return 'bars';
+const viewsByType: Record<PollQuestionType, ResultsView[]> = {
+  choice: ['bars', 'pie', 'donut'],
+  quiz: ['quiz-bars', 'bars', 'pie', 'donut'],
+  wordcloud: ['wordcloud', 'word-list'],
+  scale: ['scale-distribution', 'scale-average'],
+  text: ['text-cards', 'text-list'],
+  ranking: ['ranking-bars', 'ranking-list']
+};
+
+export function parseResultsView(
+  value: string | null,
+  questionType: PollQuestionType = 'choice'
+): ResultsView {
+  if (viewsByType[questionType].includes(value as ResultsView))
+    return value as ResultsView;
+  return defaultResultsView(questionType) as ResultsView;
 }
 
 export function parseResultsEmbedParams(
-  searchParams: URLSearchParams
+  searchParams: URLSearchParams,
+  questionType: PollQuestionType = 'choice'
 ): ResultsEmbedParams {
   const embed = parseEmbedParams(searchParams);
 
   return {
-    view: parseResultsView(searchParams.get('view')),
+    view: parseResultsView(searchParams.get('view'), questionType),
     scale: embed.scale,
     compact: embed.compact,
     transparent: embed.transparent,
@@ -74,10 +105,17 @@ export function parseResultsEmbedParams(
     showTotalVotes: parseBoolean(searchParams.get('showTotalVotes'), true),
     showVoteCounts: parseBoolean(searchParams.get('showVoteCounts'), true),
     showPercentages: parseBoolean(searchParams.get('showPercentages'), true),
-    showLegend: parseBoolean(searchParams.get('showLegend'), true)
+    showLegend: parseBoolean(searchParams.get('showLegend'), true),
+    theme: embed.theme
   };
 }
 
 export function getPollResultPath(shortId: string, embed: boolean): string {
   return `${embed ? '/embed' : ''}/poll/${shortId}`;
 }
+import {
+  defaultResultsView,
+  parsePollTheme,
+  type PollQuestionType,
+  type PollTheme
+} from './poll-types';

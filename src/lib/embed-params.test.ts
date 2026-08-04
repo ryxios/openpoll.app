@@ -21,7 +21,8 @@ describe('embed parameters', () => {
       compact: true,
       transparent: true,
       showHeader: false,
-      showStatistics: false
+      showStatistics: false,
+      theme: 'default'
     });
   });
 
@@ -30,6 +31,12 @@ describe('embed parameters', () => {
     expect(parseScale(null)).toBe(1);
     expect(parseScale('0')).toBe(0.75);
     expect(parseScale('10')).toBe(2);
+  });
+
+  it('accepts showQuestion as the link-builder alias for embed headers', () => {
+    expect(
+      parseEmbedParams(new URLSearchParams('showQuestion=false')).showHeader
+    ).toBe(false);
   });
 
   it('recognizes only true and 1 as true boolean values', () => {
@@ -72,7 +79,8 @@ describe('embed parameters', () => {
       showTotalVotes: false,
       showVoteCounts: false,
       showPercentages: false,
-      showLegend: false
+      showLegend: false,
+      theme: 'default'
     });
   });
 });
