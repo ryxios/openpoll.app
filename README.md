@@ -170,6 +170,9 @@ The read-only results route additionally supports:
 | `showPercentages` | `true`, `false`, `1`, `0` | `true`  |
 | `showLegend`      | `true`, `false`, `1`, `0` | `true`  |
 
+The authenticated management API for Classroomboard is documented in
+[`docs/classroomboard-api.md`](docs/classroomboard-api.md).
+
 Examples:
 
 ```text

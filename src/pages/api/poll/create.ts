@@ -1,119 +1,48 @@
-import { pollOptions, polls, user } from '@/models/schema';
-import type { PollOptionCreate } from '@/models/types';
-import { db } from '@/utils/db';
 import type { APIRoute } from 'astro';
-import { eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { requireApiKey } from '@/lib/api-auth';
+import {
+  ApiError,
+  apiErrorResponse,
+  jsonResponse,
+  readJson
+} from '@/lib/api-response';
+import { createPollForUser } from '@/lib/poll-service';
+import { getPublicOrigin } from '@/lib/public-url';
 
 const createInput = z.object({
-  name: z.string().min(1).max(200),
-  question: z.string().min(1).max(200),
-  options: z.array(z.string().min(1).max(500)).min(2).max(200)
+  name: z.string().trim().min(1).max(200),
+  question: z.string().trim().min(1).max(200),
+  options: z.array(z.string().trim().min(1).max(500)).min(2).max(200)
 });
 
 export type CreateInput = z.infer<typeof createInput>;
 
+// Backwards-compatible endpoint. New integrations should use
+// POST /api/classroomboard/polls.
 export const POST: APIRoute = async ({ request }) => {
-  console.log('Creating poll');
   try {
-    // Get auth header from request
-    const authHeader = request.headers.get('Authorization');
-    const auth =
-      authHeader && authHeader.startsWith('Bearer ')
-        ? authHeader.substring(7)
-        : null;
-
-    if (!auth) {
-      return new Response('Unauthorized', { status: 401 });
+    const apiAuth = await requireApiKey(request);
+    const parsed = createInput.safeParse(await readJson(request));
+    if (!parsed.success) {
+      throw new ApiError(400, 'BAD_REQUEST', 'Invalid poll payload.');
     }
 
-    // Rate limit using redis
-    // const limit = 10;
-    // const key = `rate-limit-api:${auth}`;
-    // const current = await redisClient.incr(key);
+    const fullPoll = await createPollForUser(apiAuth.userId, {
+      event: parsed.data.name,
+      question: parsed.data.question,
+      options: parsed.data.options,
+      isLocked: false
+    });
+    if (!fullPoll) throw new Error('Created poll could not be loaded');
 
-    // if (current > limit) {
-    //   await redisClient.expire(key, 3600);
-    //   return new Response('Too many requests', { status: 429 });
-    // }
-
-    // if (current === 1) {
-    //   await redisClient.expire(key, 3600);
-    // }
-
-    const body = await request.json();
-    const input = createInput.parse(body);
-
-    return await db.transaction(async (tx) => {
-      const u = await tx.query.user.findFirst({
-        where: eq(user.api_key, auth)
-      });
-
-      if (!u) {
-        return new Response('Unauthorized', { status: 401 });
-      }
-
-      // Insert poll first
-      const [newPoll] = await tx
-        .insert(polls)
-        .values({
-          event: input.name,
-          question: input.question,
-          creatorId: u.id
-        })
-        .returning({
-          id: polls.id,
-          shortId: polls.shortId
-        });
-
-      if (!newPoll) {
-        return new Response('Failed to create poll', { status: 500 });
-      }
-
-      // Insert options
-      const options = input.options.map((option) => ({
-        pollId: newPoll.id,
-        option,
-        votes: 0
-      })) as PollOptionCreate[];
-
-      await tx.insert(pollOptions).values(options);
-
-      // Fetch the complete poll with options
-      const fullPoll = await tx.query.polls.findFirst({
-        where: eq(polls.id, newPoll.id),
-        with: {
-          options: true
-        }
-      });
-
-      if (!fullPoll) {
-        return new Response('Failed to fetch created poll', { status: 500 });
-      }
-
-      const origin = new URL(
-        import.meta.env.BETTER_AUTH_URL || request.url
-      ).origin;
-      const fullPollWithUrl = {
-        ...fullPoll,
-        url: `${origin}/poll/${fullPoll.shortId}`,
-        api_url: `${origin}/api/poll/${fullPoll.shortId}`
-      };
-
-      return new Response(JSON.stringify(fullPollWithUrl), {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      });
+    const origin = getPublicOrigin(request);
+    return jsonResponse({
+      ...fullPoll,
+      url: `${origin}/poll/${encodeURIComponent(fullPoll.shortId)}`,
+      api_url: `${origin}/api/poll/${encodeURIComponent(fullPoll.shortId)}`
     });
   } catch (error) {
-    console.error('Error creating poll:', error);
-    return new Response(JSON.stringify({ error: 'Failed to create poll' }), {
-      status: 500,
-      headers: {
-        'Content-Type': 'application/json'
-      }
-    });
+    return apiErrorResponse(error);
   }
 };
