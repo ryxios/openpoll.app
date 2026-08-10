@@ -10,7 +10,8 @@ const PollFormWrapper = ({
   embed = false,
   compact = false,
   showHeader = true,
-  showStatistics = true
+  showStatistics = true,
+  baseUrl
 }: {
   poll: Poll;
   user: User | undefined;
@@ -18,6 +19,7 @@ const PollFormWrapper = ({
   compact?: boolean;
   showHeader?: boolean;
   showStatistics?: boolean;
+  baseUrl?: string;
 }) => {
   return (
     <QueryClientProvider client={queryClient}>
@@ -28,6 +30,7 @@ const PollFormWrapper = ({
         compact={compact}
         showHeader={showHeader}
         showStatistics={showStatistics}
+        baseUrl={baseUrl}
       />
     </QueryClientProvider>
   );

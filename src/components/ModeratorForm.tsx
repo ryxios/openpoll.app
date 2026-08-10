@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button } from './ui/button';
 import type { Poll, PollOption } from '@/models/types';
 import { PollOptionEditDialog } from './PollOptionEditDialog';
@@ -7,7 +8,7 @@ import { queryClient, trpc } from '@/lib/trpcs';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { usePollRealtime } from './usePollRealtime';
 import { useOpenPollEmbed } from '@/hooks/useOpenPollEmbed';
-import { EmbedLinkBuilder } from './EmbedLinkBuilder';
+import { EmbedShareModal } from './EmbedShareModal';
 
 export function ModeratorForm({
   poll,
@@ -20,6 +21,7 @@ export function ModeratorForm({
   showHeader?: boolean;
   baseUrl?: string;
 }) {
+  const [embedShareOpen, setEmbedShareOpen] = useState(false);
   const query = useQuery(
     trpc.poll.get.queryOptions(poll.shortId, {
       initialData: poll,
@@ -158,10 +160,27 @@ export function ModeratorForm({
               View Poll
             </a>
           </Button>
+          {!embed && baseUrl && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEmbedShareOpen(true)}
+            >
+              Embed teilen
+            </Button>
+          )}
         </div>
         <Button variant="destructive">Delete Poll</Button>
       </div>
-      {!embed && baseUrl && <EmbedLinkBuilder poll={poll} baseUrl={baseUrl} />}
+      {!embed && baseUrl && (
+        <EmbedShareModal
+          poll={poll}
+          baseUrl={baseUrl}
+          allowModerator
+          open={embedShareOpen}
+          onOpenChange={setEmbedShareOpen}
+        />
+      )}
     </div>
   );
 }
