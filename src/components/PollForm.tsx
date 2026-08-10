@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Poll, PollOption } from '@/models/types';
 import { useVotedPolls } from './useVotedPolls';
 import { Button } from './ui/button';
@@ -10,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { usePollRealtime } from './usePollRealtime';
 import { useOpenPollEmbed } from '@/hooks/useOpenPollEmbed';
 import PollResultsOnly from './PollResultsOnly';
+import { EmbedShareModal } from './EmbedShareModal';
 
 export function PollForm({
   poll: poll,
@@ -17,7 +19,8 @@ export function PollForm({
   embed = false,
   compact = false,
   showHeader = true,
-  showStatistics = true
+  showStatistics = true,
+  baseUrl
 }: {
   poll: Poll;
   user: User | undefined;
@@ -25,7 +28,9 @@ export function PollForm({
   compact?: boolean;
   showHeader?: boolean;
   showStatistics?: boolean;
+  baseUrl?: string;
 }) {
+  const [embedShareOpen, setEmbedShareOpen] = useState(false);
   const { hasVotedOnPoll } = useVotedPolls(poll.shortId);
   usePollViewTracker(poll.shortId);
 
@@ -175,6 +180,44 @@ export function PollForm({
               <div className="text-sm text-gray-700">Click to share</div>
             </CardContent>
           </Card>
+          {!embed && baseUrl && (
+            <Card
+              role="button"
+              tabIndex={0}
+              aria-label="Embed-Link erstellen"
+              onClick={() => setEmbedShareOpen(true)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setEmbedShareOpen(true);
+                }
+              }}
+              className="cursor-pointer"
+            >
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">
+                  Embed-Link
+                </CardTitle>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  className="h-4 w-4 text-muted-foreground"
+                >
+                  <path d="M10 17 5 12l5-5M14 7l5 5-5 5" />
+                </svg>
+              </CardHeader>
+              <CardContent>
+                <div className="text-sm text-gray-700">
+                  Embed-Code konfigurieren
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
       {(showHeader || showStatistics) && (
@@ -198,6 +241,15 @@ export function PollForm({
         <HasVotedButton hasVotedOnPoll={hasVotedOnPoll} />
         <EditButton />
       </div>
+      {!embed && baseUrl && (
+        <EmbedShareModal
+          poll={poll}
+          baseUrl={baseUrl}
+          allowModerator={poll.creatorId === user?.id}
+          open={embedShareOpen}
+          onOpenChange={setEmbedShareOpen}
+        />
+      )}
     </div>
   );
 }
